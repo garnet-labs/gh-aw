@@ -1,0 +1,150 @@
+name: Controlled real-Squid DNS replay
+
+on:
+  push:
+    branches: [garnet/landon-dns-replay-20260909]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: landon-dns-replay-${{ github.repository_id }}
+  cancel-in-progress: false
+
+jobs:
+  replay:
+    if: >-
+      github.repository == 'garnet-labs/gh-aw' &&
+      github.repository_id == '1206359398' &&
+      github.ref == 'refs/heads/garnet/landon-dns-replay-20260909' &&
+      github.run_attempt == 1 &&
+      github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GARNET_POST_PROFILE_WAIT_SECONDS: "10"
+    steps:
+      - name: Checkout this bounded replay only
+        timeout-minutes: 1
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+
+      - name: Verify existing fork identity and exact lineage
+        timeout-minutes: 1
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import json, subprocess, pathlib, time
+          r = json.loads(subprocess.check_output(
+              ['gh', 'api', 'repos/garnet-labs/gh-aw']))
+          assert r['id'] == 1206359398 and r['full_name'] == 'garnet-labs/gh-aw'
+          assert r['fork'] is True and r['parent']['id'] == 1036865607
+          assert r['parent']['full_name'] == 'github/gh-aw'
+          pathlib.Path('evidence').mkdir(exist_ok=True)
+          pathlib.Path('evidence/job-budget.json').write_text(json.dumps({
+              'workload_deadline_wall_ns': time.time_ns() + 600_000_000_000,
+              'preservation_reserve_seconds': 240}))
+          print('Existing repository ID and lineage verified; no remote writes.')
+          PY
+
+      - name: Checkout immediate parent of initial functional patch
+        timeout-minutes: 1
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: github/gh-aw-firewall
+          ref: 7ab5c77dc02d98d841694dc2ba4252931d7ae3a7
+          path: upstream/parent
+          persist-credentials: false
+
+      - name: Checkout initial DNS patch
+        timeout-minutes: 1
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: github/gh-aw-firewall
+          ref: 14a54cc91837c04ff250d5d84414ae098fae7285
+          path: upstream/initial
+          persist-credentials: false
+
+      - name: Checkout corrected DNS head
+        timeout-minutes: 1
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: github/gh-aw-firewall
+          ref: 100a90c4ad55e59b5f88123d6d2cfd649150fbd6
+          path: upstream/corrected
+          persist-credentials: false
+
+      - name: Install locked generator tools, test harness, build and freeze real Squid
+        timeout-minutes: 4
+        run: |
+          set -euo pipefail
+          npm ci --prefix replay/tools --ignore-scripts --no-audit --no-fund
+          python3 -m unittest discover -s replay/tests -v
+          timeout --signal=TERM --kill-after=20s 200s python3 replay/manage.py prepare
+
+      - name: Garnet capture after all setup downloads
+        timeout-minutes: 2
+        uses: garnet-org/action@e546567a72e4fede11ec39d6e9f75b539adef22c
+        with:
+          api_token: ${{ secrets.GARNET_API_TOKEN }}
+          jibril_version: v2.16.0
+          stop_timeout_seconds: "45"
+          debug: "false"
+
+      - name: Record actual sensor readiness and binary digest
+        run: python3 replay/capture.py start
+
+      - name: Run all twelve cells on one Ubuntu kernel and one Squid image
+        timeout-minutes: 6
+        run: |
+          set -euo pipefail
+          timeout --signal=TERM --kill-after=35s 300s python3 replay/manage.py replay
+
+      - name: Containment-first cleanup, including failed or cancelled workloads
+        if: always()
+        timeout-minutes: 1
+        run: python3 replay/manage.py cleanup
+
+      - name: Flush and preserve genuine Garnet capture separately
+        if: always()
+        timeout-minutes: 2
+        run: python3 replay/capture.py stop
+
+      - name: Produce separate behavior and capture verdicts
+        if: always()
+        run: python3 replay/assertions.py
+
+      - name: Fail-closed credential screening and artifact staging
+        if: always()
+        timeout-minutes: 1
+        env:
+          REPLAY_GARNET_TOKEN: ${{ secrets.GARNET_API_TOKEN }}
+          REPLAY_GITHUB_TOKEN: ${{ github.token }}
+        run: python3 replay/publication.py
+
+      - name: Preserve partial and completed evidence before enforcing verdicts
+        if: always()
+        timeout-minutes: 1
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: controlled-dns-replay-${{ github.run_id }}-${{ github.run_attempt }}
+          path: publication-safe/
+          if-no-files-found: warn
+          retention-days: 7
+          compression-level: 1
+
+      - name: Preserve only credential-cleared raw capture
+        if: always()
+        timeout-minutes: 1
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: controlled-dns-capture-screened-${{ github.run_id }}-${{ github.run_attempt }}
+          path: publication-capture/
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Enforce completed behavior and capture prerequisites independently
+        if: always()
+        run: python3 replay/assertions.py --enforce

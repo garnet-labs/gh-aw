@@ -1,0 +1,10 @@
+{
+  "name": "landon-dns-config-generator-tools",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Only build-time tools; upstream configuration code is unmodified",
+  "dependencies": {
+    "chalk": "4.1.2",
+    "typescript": "5.9.3"
+  }
+}

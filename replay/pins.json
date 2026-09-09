@@ -1,0 +1,23 @@
+{
+  "source_repository": "github/gh-aw-firewall",
+  "source": {
+    "parent": "7ab5c77dc02d98d841694dc2ba4252931d7ae3a7",
+    "initial": "14a54cc91837c04ff250d5d84414ae098fae7285",
+    "corrected": "100a90c4ad55e59b5f88123d6d2cfd649150fbd6"
+  },
+  "garnet_action": "e546567a72e4fede11ec39d6e9f75b539adef22c",
+  "jibril_version": "v2.16.0",
+  "jibril_sha256": "4d1032bafb53e0a7e9a5365495da8386297f25d030e2897ef9f6685f8e53870f",
+  "repository": "garnet-labs/gh-aw",
+  "repository_id": "1206359398",
+  "parent_repository_id": "1036865607",
+  "branch": "refs/heads/garnet/landon-dns-replay-20260909",
+  "python_setup_tag": "python:3.12-alpine",
+  "namespace": {
+    "primary": "127.77.0.53",
+    "fallback": "127.77.0.54",
+    "http": "127.77.0.80",
+    "squid": "127.77.0.10",
+    "client": "127.77.0.20"
+  }
+}
