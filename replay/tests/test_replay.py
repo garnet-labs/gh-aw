@@ -7,6 +7,8 @@ import struct
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import unittest
 from unittest.mock import patch
 
@@ -60,6 +62,65 @@ class FixtureWireTests(unittest.TestCase):
         for packet in (b"", b"\0"*11, query()[:15], b"\0"*12):
             with self.assertRaises(ValueError):
                 fixture.parse_question(packet)
+
+    def test_real_http_server_and_request_client_without_dns(self):
+        # Real stdlib HTTP bytes on ephemeral loopback, not a Squid replay.
+        # Only endpoint addresses/ports are redirected; protocol I/O is real.
+        real_server = fixture.LocalHTTPServer
+        real_connection = fixture.http.client.HTTPConnection
+        servers, failures = [], []
+        def server_factory(address, handler):
+            self.assertEqual(address, (fixture.ADDR["http"], 80))
+            server = real_server(("127.0.0.1", 0), handler)
+            servers.append(server)
+            return server
+        def connection_factory(host, port, **kwargs):
+            self.assertEqual((host, port), (fixture.ADDR["squid"], 3128))
+            self.assertEqual(kwargs["source_address"], (fixture.ADDR["client"], 0))
+            return real_connection("127.0.0.1", servers[0].server_port,
+                                   timeout=2, source_address=("127.0.0.1", 0))
+        def serve():
+            try:
+                fixture.serve_http()
+            except BaseException as error:
+                failures.append(error)
+        with tempfile.TemporaryDirectory(dir=ROOT) as temp:
+            p = Path(temp)
+            with patch.object(fixture, "ROOT", p), \
+                 patch.object(fixture, "LocalHTTPServer", side_effect=server_factory), \
+                 patch.object(fixture.socket, "getfqdn",
+                              side_effect=AssertionError("fixture must not resolve hostnames")), \
+                 patch.object(fixture.http.client, "HTTPConnection",
+                              side_effect=connection_factory):
+                worker = threading.Thread(target=serve, daemon=True)
+                worker.start()
+                try:
+                    ready = p / "ground-truth/http.jsonl"
+                    for _ in range(200):
+                        if ready.exists() or failures:
+                            break
+                        time.sleep(.01)
+                    self.assertEqual(failures, [])
+                    self.assertTrue(ready.exists(), "real HTTP fixture did not become ready")
+                    outcome = fixture.request("healthy.allowed.replay.test", "unit-http", 2)
+                    self.assertEqual(outcome["status"], 200)
+                    self.assertTrue(outcome["fixture_body"])
+                    records = [json.loads(line) for line in ready.read_text().splitlines()]
+                    self.assertEqual(records[0]["event"], "ready")
+                    self.assertEqual(records[0]["port"], servers[0].server_port)
+                    self.assertEqual(records[1]["host"], "healthy.allowed.replay.test")
+                    self.assertEqual(records[1]["path"],
+                                     "http://healthy.allowed.replay.test/unit-http")
+                    client = json.loads((p / "client/requests.jsonl").read_text())
+                    self.assertEqual(client["status"], 200)
+                finally:
+                    if servers:
+                        if worker.is_alive():
+                            servers[0].shutdown()
+                        servers[0].server_close()
+                    worker.join(timeout=2)
+                self.assertFalse(worker.is_alive())
+                self.assertEqual(failures, [])
 
 
 class SafetyTests(unittest.TestCase):

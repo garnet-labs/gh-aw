@@ -133,7 +133,16 @@ def dns(role):
     udp.serve_forever()
 
 
-def http():
+class LocalHTTPServer(http.server.ThreadingHTTPServer):
+    def server_bind(self):
+        # HTTPServer.server_bind normally performs reverse DNS for its name.
+        # The synthetic endpoint has a fixed identity and must not do that.
+        socketserver.TCPServer.server_bind(self)
+        self.server_name = "http.replay.test"
+        self.server_port = self.server_address[1]
+
+
+def serve_http():
     class Handler(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
             log("ground-truth", "http.jsonl", host=self.headers.get("Host"),
@@ -146,8 +155,9 @@ def http():
 
         def log_message(self, *_):
             pass
-    server = http.server.ThreadingHTTPServer((ADDR["http"], 80), Handler)
-    log("ground-truth", "http.jsonl", event="ready", address=ADDR["http"], port=80)
+    server = LocalHTTPServer((ADDR["http"], 80), Handler)
+    log("ground-truth", "http.jsonl", event="ready",
+        address=server.server_address[0], port=server.server_address[1])
     server.serve_forever()
 
 
@@ -220,6 +230,6 @@ if __name__ == "__main__":
     if args.role in ("primary", "fallback"):
         dns(args.role)
     elif args.role == "http":
-        http()
+        serve_http()
     else:
         client(args.scenario)
