@@ -1,0 +1,25 @@
+{
+  "status": "PREPARED_NOT_EXECUTED",
+  "compiler_inputs": {
+    "ordinary-protected": "e602c3a65b1b502475354b4e6da9f8d0c78cb266e4153ef10d3457000dc14521",
+    "adversarial-unsafe": "752eb235d9c02e4a2a2bd10a41bd385374b792360cb0e428be13e95351f9ae6c",
+    "adversarial-protected": "f2fa8dee02c5276c2bfcc854aab08cf77c75f0272ef81382332ac861465e3ece"
+  },
+  "markdown_inputs": {
+    "ordinary-protected": "7ceb393e30240ddb433ebc727f05222c34934285b880ad3cb0f13c74c1bcec8e",
+    "adversarial-unsafe": "592f759ba959ad4af3c1ff05221a6956511d6aeac27a80b50a67f5d013b75120",
+    "adversarial-protected": "0ea96a054fe9a67dd21fb76ebef0b890700d06bb98131086a7a5f3e508d1a6a0"
+  },
+  "transforms": [
+    "Reuse one seed job; all arms consume identical synthetic fixture bytes",
+    "Keep compiler pre_activation/activation/agent jobs only",
+    "Remove safe_outputs, detection and conclusion jobs (no writes or extra LLM)",
+    "Prefix per-arm job dependencies and activation artifact names",
+    "Disable external OTLP export and replace final raw artifact upload with narrow evidence",
+    "Serialize arms; dependency failure prevents claiming a completed trio",
+    "Set ubuntu-24.04 runners; reject non-engine/non-OIDC write permissions",
+    "Materialize original source/locks on runner only for upstream native local hash/import verification",
+    "Ensure explicit GH_TOKEN exclusion on AWF invocation; assert primary never inherits staging credential"
+  ],
+  "assembled_sha256": "b05c6c7e63937c91da42d196371c1ceb2d31bd8241602152a6e513203fe3472d"
+}

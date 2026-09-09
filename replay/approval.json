@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "execute": false,
+  "reviewed_commit": null,
+  "synthetic_source_substitution_accepted": false,
+  "engine_auth_observed": false,
+  "garnet_remote_telemetry_approved": false,
+  "note": "Inert by default. Parent owns signed preflight and independent review. This file is not a signature or authorization substitute."
+}

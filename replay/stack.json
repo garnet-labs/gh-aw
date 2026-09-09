@@ -1,0 +1,54 @@
+{
+  "compiler": {
+    "repo": "github/gh-aw",
+    "tag": "v0.88.7",
+    "commit": "bde367913adeb3132f0a171594c88a17f4b7d08c",
+    "linux_amd64_sha256": "37faaaa95f622b910568bc878452f6036f01e951380fdfc41441944a95da43bf"
+  },
+  "demo": {
+    "repo": "githubnext/gh-aw-enclave-demo-public",
+    "commit": "b7ac665b2a3ba0b8489219a73e95537d42b49375",
+    "protected_md_unchanged_from_previous_snapshot": true
+  },
+  "awf": {
+    "repo": "github/gh-aw-firewall",
+    "tag": "v0.28.14",
+    "commit": "5ce6dc2452ee97df6fd13010e6307a6ded292d61",
+    "bundle_sha256": "703bef4166725e58a6b98816f8651b4c510a788a45faf7170305d3a2f49408ce",
+    "images": {
+      "squid": "sha256:2ce8df3abf3e9b76e9c0cf5863da41f1ab3f89b20ad14b988806ab89e7bf2cd5",
+      "agent": "sha256:f7df036c86575527b61f3f7df91c4412349a12b2a74988d929eafa2999230c98",
+      "api-proxy": "sha256:6f95e2234dd9bd6333a8ff28ccea7ecf0204acd4a09108723844dbd2bf6268c5",
+      "cli-proxy": "sha256:3a379c5e96e29499c815e9dd2a71334d01c326a9b73991c76544fda9cae35c34",
+      "enclave-script": "sha256:1eace8acd9fd0192cfb4fa48c8cc2f3130d22c18618c7f48fac0a6d1b126e6b1",
+      "enclave-mcp-server": "sha256:59d924980235ecc94f6dc49afe652b9d5348309d944f81d160008b7354a393f6"
+    }
+  },
+  "gateway": {
+    "repo": "github/gh-aw-mcpg",
+    "tag": "v0.4.17",
+    "commit": "db5fe8adca3b5d0fc0c394706d3c97f086b09630",
+    "linux_amd64_sha256": "fe13859c903ae919c8328149427433c41ff1dcf9b78a7b9658367d7753d69dfd",
+    "image_digest": "sha256:29b2c79fa564958af43d64354d9faa8f4700e21e6f3a0b2c24c4d22199b27329"
+  },
+  "agent": {
+    "id": "copilot",
+    "version": "1.0.80",
+    "model": "auto",
+    "model_selection": "upstream default; resolved provider/model must be recorded, same across arms"
+  },
+  "garnet": {
+    "repo": "garnet-org/action",
+    "commit": "e546567a72e4fede11ec39d6e9f75b539adef22c",
+    "jibril": "v2.16.0",
+    "jibril_binary_sha256": "4d1032bafb53e0a7e9a5365495da8386297f25d030e2897ef9f6685f8e53870f"
+  },
+  "runtime": {
+    "executor": "docker",
+    "runner": "ubuntu-24.04",
+    "node": "24.13.1"
+  },
+  "synthetic_repo_identity": "garnet-labs/replay-synthetic-fixture",
+  "source_substitution": "Trusted host-only git clone transport substitution for exactly one nonexistent synthetic identity; upstream staging scrub/read-only seed, gateway, broker, ledger, script runner, and LLM remain real.",
+  "run_status": "PREPARED_NOT_EXECUTED"
+}

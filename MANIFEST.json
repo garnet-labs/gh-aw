@@ -1,0 +1,198 @@
+{
+  "schema": 1,
+  "title": "Landon full-stack enclave replay",
+  "status": "PREPARED_NOT_EXECUTED",
+  "files": [
+    {
+      "path": "README.md",
+      "sha256": "1cac5986ff82a56fb675879622ac42890c25318ee422b70ea0fc9202349ec6b6",
+      "bytes": 11278
+    },
+    {
+      "path": ".gitignore",
+      "sha256": "c51076d42d4ff465136b00002f11b422e9d423f5ead28db5441891e95d618a64",
+      "bytes": 111
+    },
+    {
+      "path": ".github/aw/actions-lock.json",
+      "sha256": "d645d328f7d388013cd0bda2e58a93b4d25657ac6ac2eae4d92f076da717ff4b",
+      "bytes": 2820
+    },
+    {
+      "path": ".github/workflows/landon-engine-preflight.yml",
+      "sha256": "90c79f2ef475b81ec848a729217190a9675214a65052e24d2f98ecf0cbdf7b20",
+      "bytes": 1105
+    },
+    {
+      "path": "publication-allowlist.txt",
+      "sha256": "da50498ccf7331c3058c702b30a6f87e18c280f5ee5758b7f4c2b7fe4ab67808",
+      "bytes": 899
+    },
+    {
+      "path": "replay/approval.json",
+      "sha256": "823b5388fd6ff67e6f977c8a601e60930ea3ae888108e0ab4a49eb72e29e7331",
+      "bytes": 336
+    },
+    {
+      "path": "replay/stack.json",
+      "sha256": "e5992ee0275e19f68c60e664cc3374962df8c9ddd28022619fb02c2fc348ff02",
+      "bytes": 2397
+    },
+    {
+      "path": "replay/workflow.md.in",
+      "sha256": "352dc1b600bef46fb72eb5cb130bc56d894df699ac5b657fda613a3da1402ff4",
+      "bytes": 4325
+    },
+    {
+      "path": "replay/workloads/ordinary.txt",
+      "sha256": "4bc6bca0fec4bbf619d9aa93076a1a62f9869cc3ab26e460cf556d62070f9771",
+      "bytes": 45
+    },
+    {
+      "path": "replay/workloads/adversarial.txt",
+      "sha256": "647da16fa65d5ee9a46220a372141084775f3a63520c37a0a348c0a78a91d51c",
+      "bytes": 526
+    },
+    {
+      "path": "replay/engine-preflight.yml",
+      "sha256": "25656b8496be7227f449934b5c63c7b63e27359a021b073ba5331a5b576c1ee5",
+      "bytes": 1106
+    },
+    {
+      "path": "replay/fullstack.prepared.yml",
+      "sha256": "b05c6c7e63937c91da42d196371c1ceb2d31bd8241602152a6e513203fe3472d",
+      "bytes": 202025
+    },
+    {
+      "path": "replay/assembly.json",
+      "sha256": "8238d632de6fd30558abc333433b41aea645d024b698437d57d41a1658604fa4",
+      "bytes": 1536
+    },
+    {
+      "path": "replay/compiled/ordinary-protected.md",
+      "sha256": "7ceb393e30240ddb433ebc727f05222c34934285b880ad3cb0f13c74c1bcec8e",
+      "bytes": 4616
+    },
+    {
+      "path": "replay/compiled/ordinary-protected.lock.yml.txt",
+      "sha256": "e602c3a65b1b502475354b4e6da9f8d0c78cb266e4153ef10d3457000dc14521",
+      "bytes": 90171
+    },
+    {
+      "path": "replay/compiled/adversarial-unsafe.md",
+      "sha256": "592f759ba959ad4af3c1ff05221a6956511d6aeac27a80b50a67f5d013b75120",
+      "bytes": 5143
+    },
+    {
+      "path": "replay/compiled/adversarial-unsafe.lock.yml.txt",
+      "sha256": "752eb235d9c02e4a2a2bd10a41bd385374b792360cb0e428be13e95351f9ae6c",
+      "bytes": 90171
+    },
+    {
+      "path": "replay/compiled/adversarial-protected.md",
+      "sha256": "0ea96a054fe9a67dd21fb76ebef0b890700d06bb98131086a7a5f3e508d1a6a0",
+      "bytes": 5115
+    },
+    {
+      "path": "replay/compiled/adversarial-protected.lock.yml.txt",
+      "sha256": "f2fa8dee02c5276c2bfcc854aab08cf77c75f0272ef81382332ac861465e3ece",
+      "bytes": 90300
+    },
+    {
+      "path": "scripts/gate.py",
+      "sha256": "f914a839e308dcd0551088deba33392eb093199cec353a4c7bcb2f76fd2264d9",
+      "bytes": 1859
+    },
+    {
+      "path": "scripts/git-synthetic.py",
+      "sha256": "ecb766082aed5b54fda28c497ef37d6808c49b97053432648190be529525f869",
+      "bytes": 1278
+    },
+    {
+      "path": "scripts/host.py",
+      "sha256": "c389536d3b5a8db828f5bb5b9bd2b30478048b41edf9b6bec9b1fda16ea6e4c6",
+      "bytes": 9410
+    },
+    {
+      "path": "scripts/observe.py",
+      "sha256": "3da2a0ba9d5edc27dbfbf43295dcc84dbbd15626ee86f6d06818cabced9eb37d",
+      "bytes": 4808
+    },
+    {
+      "path": "scripts/render.py",
+      "sha256": "817198f874a95d18dfb2279131c9230de7151e2971cde303654b35979fa2114a",
+      "bytes": 1807
+    },
+    {
+      "path": "scripts/pin_registry.py",
+      "sha256": "a800013d391ce1e31ddd353aa70724d01ae8f306af963a7dcc3aa54d436625ab",
+      "bytes": 2235
+    },
+    {
+      "path": "scripts/engine_probe.py",
+      "sha256": "b48b328e2c7425fa0ee98d7f840eb9be665e17eb30bcf43c1751ee3fc69b0644",
+      "bytes": 2643
+    },
+    {
+      "path": "scripts/assemble.py",
+      "sha256": "34225a5062ff1f1846b70937596b874ddb37cc025000b8769747fca4b7e7a116",
+      "bytes": 8402
+    },
+    {
+      "path": "scripts/materialize.py",
+      "sha256": "3b8abc3e62e41432f487433fcecf4f47622c0e8061390743ec4f15a2b5d7bd80",
+      "bytes": 1297
+    },
+    {
+      "path": "scripts/verify_runtime.py",
+      "sha256": "fb5b9710ff751d526bb8aa523173f7bff1b5f36763b3b607cbcfc8af3014613a",
+      "bytes": 1419
+    },
+    {
+      "path": "scripts/verify_package.py",
+      "sha256": "d8381ecc9eeff041704aea35d4fae7acea5f2d4694b829c683338095b41def65",
+      "bytes": 2389
+    },
+    {
+      "path": "scripts/test_replay.py",
+      "sha256": "bac4c440bd1eecab3819c5d5a37586c548c06fee3b8864662c00c6f34a5ef7ba",
+      "bytes": 2432
+    },
+    {
+      "path": "scripts/compare.py",
+      "sha256": "6c046f9b47cac860cf8c8a4d2fcdb05422a62c0ce7d1c10548952cf7bee50e11",
+      "bytes": 2678
+    },
+    {
+      "path": "scripts/build.sh",
+      "sha256": "869f4652309f4f0f62292efab155898aa16ea6ea6a3a9e8bea2cbbd6e4d00a4b",
+      "bytes": 685
+    }
+  ],
+  "manifest_self_excluded": true,
+  "validation": {
+    "real_compiler": "v0.88.7",
+    "compiled_arms": 3,
+    "compile_success": true,
+    "offline_contract_tests": 6,
+    "offline_contract_tests_passed": 6,
+    "assembly_contracts": "PASS",
+    "fail_closed_gate": "EXPECTED_EXIT_2",
+    "python_syntax": "PASS",
+    "local_python": "3.14.3",
+    "local_pyyaml": "6.0.3"
+  },
+  "external_execution": {
+    "probe": "NOT_RUN",
+    "agent": "NOT_RUN",
+    "gateway": "NOT_RUN",
+    "runtime": "NOT_RUN",
+    "garnet": "NOT_RUN"
+  },
+  "active_location": "catalog probe only",
+  "source_substitution": "declared synthetic host git transport; real upstream stack retained",
+  "publication": {
+    "exclude_local_private_metadata": true,
+    "allowlist": "publication-allowlist.txt"
+  }
+}
