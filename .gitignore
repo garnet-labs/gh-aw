@@ -1,0 +1,14 @@
+upstream/
+evidence/
+replay/tools/node_modules/
+**/__pycache__/
+*.pyc
+STATUS.json
+FINDINGS_PRIVATE.md
+LOCAL_VALIDATION.json
+PUBLICATION_ALLOWLIST.txt
+publication-safe/
+publication-capture/
+.validation-tools/
+REVIEW_FIXES_PRIVATE.md
+PREPARATION_FIX_PRIVATE.md
