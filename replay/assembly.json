@@ -1,0 +1,29 @@
+{
+  "status": "PREPARED_NOT_EXECUTED",
+  "compiler_inputs": {
+    "ordinary-protected": "de683983142426f806b9e26a0006455da49ada41a77d6b5dcef653c84ada5b09",
+    "adversarial-unsafe": "3be3e978dabba0f9ff33f2db3509da6554504edb6677bf5e055727c6ecb5ba75",
+    "adversarial-protected": "894b895d2860afa9ff244dc697c959a2ec6ee00f21880babb97762175d2ce6e9"
+  },
+  "markdown_inputs": {
+    "ordinary-protected": "28530dd5ab4a8c9fe0390393f6042d2c28b2f74dc88a32a07c0197ae79f6bd46",
+    "adversarial-unsafe": "952f4c53d4db94c0d25ebaf681893e2d0f36dfff1343685d0fe8191ac4913f5d",
+    "adversarial-protected": "40068f403438bb349cfce3e28689fbf8d35edc0cf07348b94d42d985b2c107d5"
+  },
+  "transforms": [
+    "Reuse one seed job; all arms consume identical synthetic fixture bytes",
+    "Keep compiler pre_activation/activation/agent jobs only",
+    "Remove safe_outputs, detection and conclusion jobs (no writes or extra LLM)",
+    "Prefix per-arm job dependencies and activation artifact names",
+    "Disable external OTLP export and replace final raw artifact upload with narrow evidence",
+    "Serialize arms; dependency failure prevents claiming a completed trio",
+    "Set ubuntu-24.04 runners; reject non-engine/non-OIDC write permissions",
+    "Materialize original source/locks on runner only for upstream native local hash/import verification",
+    "Ensure explicit GH_TOKEN exclusion on AWF invocation; assert primary never inherits staging credential",
+    "Freeze reviewed stdlib-only host hooks and native shutdown code as root-owned read-only outside primary mounts",
+    "Quarantine native launcher stdout/stderr; remove native post-agent output parsers, public summaries and credential restoration",
+    "Retain native gateway stop from frozen host code; fresh fixed-file root-owned publication, never checkout merge",
+    "Strip optional GH_AW token hooks; Garnet existing token remains action-input-only OIDC fallback"
+  ],
+  "assembled_sha256": "2ca24862f2f7e4b885895f6032eb57e30fa87a82bda70b998a0cd08810462b38"
+}

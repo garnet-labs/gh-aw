@@ -1,0 +1,9 @@
+.sources/
+.tools/
+PREREQUISITES.json
+LOCAL_*.json
+LOCAL_*.txt
+__pycache__/
+out/
+approval.local.json
+generated/
