@@ -20,11 +20,19 @@ functional patch; the preceding branch point is
 The replay executes `generateSquidConfig` from each exact checkout using a
 locked TypeScript loader. It does **not** hand-recreate the DNS settings.
 Both byte-original generator output and the actual runtime configuration
-are retained with separate hashes. Two identical, explicit harness adapters
+are retained with separate hashes. Three identical, explicit harness adapters
 are applied to every revision: append the isolated client's
 `acl localnet src 127.77.0.20/32` to the existing trusted-source ACL, and remove
 `http_port [::]:` listeners using the exact normalization pattern from the
-pinned upstream entrypoint. No DNS directives, domain allow/deny rules, or
+pinned upstream entrypoint; and set `visible_hostname squid.replay.test`.
+The fixed proxy identity prevents parse/startup libc hostname resolution in
+the offline namespace: Squid's configuration finalization calls
+`uniqueHostname()`/`getMyHostname()`, which otherwise falls back to
+`getaddrinfo(gethostname())`. This is a proxy identity setting, not a tested
+domain or resolver change:
+[Squid 7.6 configuration finalization](https://github.com/squid-cache/squid/blob/SQUID_7_6/src/cache_cf.cc),
+[hostname initialization](https://github.com/squid-cache/squid/blob/SQUID_7_6/src/tools.cc).
+No DNS directives, domain allow/deny rules, or
 native log directives change. Every anchor explicitly disables IPv6 and
 verifies that state; this avoids depending on Docker's default IPv6 setting.
 
@@ -114,6 +122,15 @@ This is containment against accidental experimental egress, not a hostile-code
 container-escape evaluation. Garnet is a host sensor and may see runner/agent
 control-plane traffic as well as fixture activity; mere profile presence does
 not establish namespace/process attribution.
+
+Preparation probes also use ownership-labelled, resource-limited network-none
+containers, created only after cleanup ownership state exists. A 12-second
+in-container watchdog plus two-second kill grace bounds each parse/version
+probe independently of the host's Docker CLI. Both partial attach output and
+container logs are preserved on timeout; exit status is checked and cleanup
+runs on successful preparation, failure, or cancellation. Screened probe logs
+and a partial runtime manifest are artifact candidates even when capture has
+not started. A preparation failure is not a Garnet run.
 
 ## Evidence and verdicts
 

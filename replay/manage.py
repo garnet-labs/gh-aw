@@ -40,8 +40,19 @@ def write(path, data):
 
 
 def command(args, timeout=60, check=True, output=None):
-    result = subprocess.run([str(x) for x in args], capture_output=True,
-                            timeout=timeout, text=True)
+    try:
+        result = subprocess.run([str(x) for x in args], capture_output=True,
+                                timeout=timeout, text=True)
+    except subprocess.TimeoutExpired as error:
+        # subprocess.run does not return a CompletedProcess on timeout.
+        # Preserve its partial streams before propagating failure.
+        if output:
+            def text(value):
+                return value.decode("utf-8", errors="replace") if isinstance(value, bytes) else (value or "")
+            Path(output).parent.mkdir(parents=True, exist_ok=True)
+            Path(output).write_text(text(error.stdout) + text(error.stderr) +
+                                   f"\n[replay] command timed out after {timeout} seconds\n")
+        raise
     if output:
         Path(output).parent.mkdir(parents=True, exist_ok=True)
         Path(output).write_text(result.stdout + result.stderr)
@@ -157,7 +168,7 @@ def cleanup():
             if detail["State"]["Running"]:
                 raise RuntimeError("container still running; anchor retained")
             item["stopped"] = True
-            folder = EVIDENCE / rec.get("evidence", "partial")
+            folder = EVIDENCE / (rec.get("evidence") or "partial")
             folder.mkdir(parents=True, exist_ok=True)
             docker("logs", "--timestamps", cid, check=False,
                    output=folder / (rec.get("role", cid[:12]) + ".docker.log"))
@@ -200,11 +211,54 @@ def freeze_image(tag):
             "os": data["Os"], "created": data["Created"]}
 
 
+def preparation_probe(role, image, argv, output, config=None):
+    """Owned network-none probe, independently bounded inside its container.
+
+    A host Docker CLI timeout does not stop the container by itself; the
+    internal watchdog and finally cleanup cover that distinct lifecycle.
+    """
+    folder = EVIDENCE / "setup/probes"
+    folder.mkdir(parents=True, exist_ok=True)
+    extra = ["--entrypoint", "timeout",
+             "--tmpfs", "/var/log/squid:rw,nosuid,nodev,noexec,uid=13,gid=13,size=16m",
+             "--tmpfs", "/var/run/squid:rw,nosuid,nodev,noexec,uid=13,gid=13,size=1m",
+             "--tmpfs", "/var/spool/squid:rw,nosuid,nodev,noexec,uid=13,gid=13,size=16m"]
+    if config:
+        extra += ["--mount", f"type=bind,src={config},dst=/etc/squid/squid.conf,readonly"]
+    cid = create("prepare-" + role, image,
+                 ["-s", "TERM", "-k", "2", "12", *argv],
+                 cell=folder, extra=extra)
+    try:
+        result = docker("start", "--attach", cid, timeout=18, output=output)
+        detail = inspect(cid)
+        write(folder / f"{role}-state.json", {
+            "container_id": cid, "running": detail["State"]["Running"],
+            "exit_code": detail["State"]["ExitCode"],
+            "status": detail["State"].get("Status"),
+            "started_at": detail["State"].get("StartedAt"),
+            "finished_at": detail["State"].get("FinishedAt"),
+            "image_id": image, "network": detail["HostConfig"]["NetworkMode"]})
+        if (detail["State"].get("Status") != "exited" or
+                detail["State"]["Running"] or detail["State"]["ExitCode"] != 0):
+            raise RuntimeError("bounded preparation probe failed: " + role)
+        return result
+    finally:
+        # Container stdout survives even if attach itself was interrupted.
+        try:
+            docker("logs", "--timestamps", cid, timeout=5, check=False,
+                   output=folder / f"{role}.container.log")
+        finally:
+            if not cleanup():
+                raise RuntimeError("preparation probe cleanup incomplete")
+
+
 def prepare():
     if platform.system() != "Linux" or platform.machine() != "x86_64":
         raise RuntimeError("requires Linux x86_64")
     if STATE.exists():
         raise RuntimeError("refusing to reuse evidence directory; preserve prior run")
+    # Ownership must exist before the FIRST probe, not after all parsing.
+    write(STATE, {"id": uuid.uuid4().hex[:16], "containers": [], "anchor": None})
     command(["docker", "version"], output=EVIDENCE / "setup/docker-version.txt")
     for variant, commit in PINS["source"].items():
         checkout = ROOT / "upstream" / variant
@@ -239,20 +293,21 @@ def prepare():
     squid = iid.read_text().strip()
     if not re.fullmatch(r"sha256:[a-f0-9]{64}", squid):
         raise RuntimeError("missing immutable Squid image ID")
+    write(EVIDENCE / "runtime/preparation.json", {
+        "squid_image_id": squid, "base_image": base, "fixture_image": fixture,
+        "source_dockerfile_sha256": dockerfiles, "source_entrypoint_sha256": entrypoints,
+        "configs": configs, "runner_kernel": platform.release()})
     # No network in parse/provenance probes; no fixture traffic in prepare.
-    native = docker("run", "--rm", "--network", "none", "--cap-drop", "ALL",
-                    "--security-opt", "no-new-privileges:true", "--entrypoint", "/bin/sh",
-                    squid, "-c", "squid -v; sha256sum /usr/sbin/squid; apk info -v; cat /etc/alpine-release",
-                    timeout=15, output=EVIDENCE / "runtime/squid-version-packages.txt")
+    native = preparation_probe("provenance", squid,
+        ["/bin/sh", "-c", "squid -v; sha256sum /usr/sbin/squid; apk info -v; cat /etc/alpine-release"],
+        EVIDENCE / "runtime/squid-version-packages.txt")
     if "Squid Cache: Version" not in native:
         raise RuntimeError("not a working Squid runtime")
     for variant in PINS["source"]:
         config = EVIDENCE / "configs" / f"{variant}.runtime.conf"
-        docker("run", "--rm", "--network", "none", "--cap-drop", "ALL",
-               "--security-opt", "no-new-privileges:true", "--entrypoint", "squid",
-               "--mount", f"type=bind,src={config},dst=/etc/squid/squid.conf,readonly",
-               squid, "-k", "parse", "-f", "/etc/squid/squid.conf",
-               timeout=15, output=EVIDENCE / "setup" / f"parse-{variant}.log")
+        preparation_probe("parse-" + variant, squid,
+            ["squid", "-k", "parse", "-f", "/etc/squid/squid.conf"],
+            EVIDENCE / "setup/probes" / f"parse-{variant}.log", config=config)
     # Preserve the exact built runtime, not only a mutable Alpine APK recipe.
     archive = EVIDENCE / "runtime/squid-image.tar"
     docker("image", "save", "--output", str(archive), squid, timeout=90)
@@ -274,7 +329,6 @@ def prepare():
                 "harness_sha256": {str(p.relative_to(ROOT)): sha(p) for p in
                     sorted((ROOT / "replay").glob("*")) if p.is_file()}}
     write(EVIDENCE / "runtime/manifest.json", manifest)
-    write(STATE, {"id": uuid.uuid4().hex[:16], "containers": [], "anchor": None})
 
 
 def verify_namespace(cid, expected_inode=None):
@@ -463,5 +517,5 @@ if __name__ == "__main__":
         else:
             replay()
     finally:
-        if args.action == "replay":
+        if args.action in ("replay", "prepare"):
             cleanup()

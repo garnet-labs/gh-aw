@@ -31,13 +31,15 @@ for (const [variant, commit] of Object.entries(pins.source)) {
   const source = path.join(root, 'upstream', variant);
   const { generateSquidConfig } = require(path.join(source, 'src/squid/config-generator.ts'));
   const config = generateSquidConfig(input);
-  // Preserve raw output and declare the same two narrow fixture adaptations.
+  // Preserve raw output and declare identical, narrow fixture adaptations.
   fs.writeFileSync(path.join(output, `${variant}.conf`), config);
   const anchor = 'acl localnet src 10.0.0.0/8';
   if (config.split(anchor).length !== 2 ||
       config.split('http_port [::]:3128').length !== 2)
     throw new Error('Unexpected upstream config shape; refusing adaptation');
-  const runtimeConfig = config.replace(anchor,
+  if (/^visible_hostname /m.test(config))
+    throw new Error('Unexpected upstream visible_hostname; refusing override');
+  const runtimeConfig = 'visible_hostname squid.replay.test\n' + config.replace(anchor,
     anchor + '\n# Harness-only: admit the isolated synthetic client, after domain filtering\n' +
     'acl localnet src 127.77.0.20/32')
     // Exact pattern of pinned entrypoint.sh line 22; all anchors explicitly
@@ -52,7 +54,10 @@ for (const [variant, commit] of Object.entries(pins.source)) {
        rationale: 'Only the synthetic loopback client is admitted to existing trusted-source rule; domain denial rules unchanged'},
       {kind: 'upstream_ipv6_disabled_normalization',
        removed_pattern: '^http_port \\[::\\]:', namespace_disable_ipv6: 1,
-       source: 'containers/squid/entrypoint.sh:19-23'}
+       source: 'containers/squid/entrypoint.sh:19-23'},
+      {kind: 'deterministic_proxy_identity', added: 'visible_hostname squid.replay.test',
+       rationale: 'Avoid libc hostname DNS during Squid configuration finalization in an offline namespace; no resolver/domain policy change',
+       source: 'https://github.com/squid-cache/squid/blob/SQUID_7_6/src/tools.cc'}
     ],
     directives: config.split('\n').filter(l =>
       /^(dns_nameservers|dns_timeout|dns_retransmit_interval|negative_dns_ttl) /.test(l)),

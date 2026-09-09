@@ -242,6 +242,9 @@ class PinnedSourceTests(unittest.TestCase):
             self.assertNotIn("http_port [::]:3128", adapted)
             self.assertNotIn("acl localnet src 127.77.0.20/32", raw)
             self.assertEqual(adapted.count("acl localnet src 127.77.0.20/32"), 1)
+            self.assertTrue(adapted.startswith("visible_hostname squid.replay.test\n"))
+            self.assertNotRegex(raw, r"(?m)^visible_hostname ")
+            self.assertEqual(adapted.count("visible_hostname squid.replay.test"), 1)
             self.assertLess(adapted.index("acl localnet src 127.77.0.20/32"),
                             adapted.index("http_access allow localnet"))
             for directive in ("dns_nameservers", "negative_dns_ttl", "dns_timeout",
@@ -253,6 +256,119 @@ class PinnedSourceTests(unittest.TestCase):
             adaptations.append(manifest["configs"][variant]["adaptations"])
         self.assertEqual(adaptations[0], adaptations[1])
         self.assertEqual(adaptations[1], adaptations[2])
+
+
+class PreparationFailureTests(unittest.TestCase):
+    def test_timeout_partial_stdout_and_stderr_are_preserved(self):
+        with tempfile.TemporaryDirectory(dir=ROOT) as temp:
+            output = Path(temp) / "parse.log"
+            error = subprocess.TimeoutExpired("unit-probe", 15,
+                output=b"partial Squid parse output\n", stderr=b"hostname lookup pending\n")
+            with patch.object(manage.subprocess, "run", side_effect=error):
+                with self.assertRaises(subprocess.TimeoutExpired):
+                    manage.command(["unit-probe"], timeout=15, output=output)
+            text = output.read_text()
+            self.assertIn("partial Squid parse output", text)
+            self.assertIn("hostname lookup pending", text)
+            self.assertIn("timed out after 15 seconds", text)
+
+    def test_preparation_probe_is_owned_bounded_and_cleaned_on_timeout(self):
+        with tempfile.TemporaryDirectory(dir=ROOT) as temp:
+            p = Path(temp)
+            calls = []
+            def docker(*args, **kwargs):
+                calls.append(args)
+                if args[0] == "start":
+                    raise subprocess.TimeoutExpired("unit-attach", 18)
+                return ""
+            with patch.object(manage, "EVIDENCE", p), \
+                 patch.object(manage, "create", return_value="b"*64) as create, \
+                 patch.object(manage, "docker", side_effect=docker), \
+                 patch.object(manage, "cleanup", return_value=True) as cleanup:
+                with self.assertRaises(subprocess.TimeoutExpired):
+                    manage.preparation_probe("parse-parent", "sha256:"+"a"*64,
+                        ["squid", "-k", "parse"], p / "parse.log")
+                self.assertEqual(create.call_args.args[0], "prepare-parse-parent")
+                self.assertEqual(create.call_args.args[2][:6], ["-s", "TERM", "-k", "2", "12", "squid"])
+                self.assertIn("timeout", create.call_args.kwargs["extra"])
+                cleanup.assert_called_once()
+                self.assertTrue(any(c[0] == "logs" for c in calls))
+
+    def test_failed_probe_exit_code_cannot_be_a_parse_pass(self):
+        with tempfile.TemporaryDirectory(dir=ROOT) as temp:
+            p = Path(temp)
+            with patch.object(manage, "EVIDENCE", p), \
+                 patch.object(manage, "create", return_value="b"*64), \
+                 patch.object(manage, "docker", return_value="parse failed"), \
+                 patch.object(manage, "inspect", return_value={
+                     "State": {"Running": False, "ExitCode": 124},
+                     "HostConfig": {"NetworkMode": "none"}}), \
+                 patch.object(manage, "cleanup", return_value=True):
+                with self.assertRaisesRegex(RuntimeError, "probe failed"):
+                    manage.preparation_probe("parse-parent", "sha256:"+"a"*64,
+                        ["squid", "-k", "parse"], p / "parse.log")
+
+    def test_failed_start_leaving_created_exit_zero_raises_and_cleans(self):
+        with tempfile.TemporaryDirectory(dir=ROOT) as temp:
+            p = Path(temp)
+            created = {"State": {"Status": "created", "Running": False, "ExitCode": 0},
+                       "HostConfig": {"NetworkMode": "none"}}
+            def run(args, **kwargs):
+                return subprocess.CompletedProcess(args, 1 if args[1] == "start" else 0,
+                                                   "", "start refused")
+            with patch.object(manage, "EVIDENCE", p), \
+                 patch.object(manage, "create", return_value="b"*64), \
+                 patch.object(manage.subprocess, "run", side_effect=run), \
+                 patch.object(manage, "inspect", return_value=created) as inspect, \
+                 patch.object(manage, "cleanup", return_value=True) as cleanup:
+                with self.assertRaisesRegex(RuntimeError, "command failed"):
+                    manage.preparation_probe("parse-parent", "sha256:"+"a"*64,
+                        ["squid", "-k", "parse"], p / "parse.log")
+                inspect.assert_not_called()
+                cleanup.assert_called_once()
+            self.assertIn("start refused", (p / "parse.log").read_text())
+            self.assertTrue((p / "setup/probes/parse-parent.container.log").exists())
+
+    def test_probe_requires_exited_status_and_records_execution_times(self):
+        with tempfile.TemporaryDirectory(dir=ROOT) as temp:
+            p = Path(temp)
+            for status in ("created", "exited"):
+                with self.subTest(status=status):
+                    detail = {"State": {"Status": status, "Running": False, "ExitCode": 0,
+                              "StartedAt": "2026-09-09T05:00:00Z",
+                              "FinishedAt": "2026-09-09T05:00:01Z"},
+                              "HostConfig": {"NetworkMode": "none"}}
+                    with patch.object(manage, "EVIDENCE", p), \
+                         patch.object(manage, "create", return_value="b"*64), \
+                         patch.object(manage, "docker", return_value="parse output"), \
+                         patch.object(manage, "inspect", return_value=detail), \
+                         patch.object(manage, "cleanup", return_value=True) as cleanup:
+                        if status == "created":
+                            with self.assertRaisesRegex(RuntimeError, "probe failed"):
+                                manage.preparation_probe("parse-parent", "sha256:"+"a"*64,
+                                    ["squid", "-k", "parse"], p / "parse.log")
+                        else:
+                            self.assertEqual(manage.preparation_probe("parse-parent",
+                                "sha256:"+"a"*64, ["squid", "-k", "parse"], p / "parse.log"),
+                                "parse output")
+                        cleanup.assert_called_once()
+                    saved = json.loads((p / "setup/probes/parse-parent-state.json").read_text())
+                    self.assertEqual(saved["status"], status)
+                    self.assertEqual(saved["started_at"], detail["State"]["StartedAt"])
+                    self.assertEqual(saved["finished_at"], detail["State"]["FinishedAt"])
+
+    def test_prepare_owns_resources_before_any_probe_and_finally_cleans(self):
+        text = (ROOT / "replay/manage.py").read_text()
+        prepare = text[text.index("def prepare():"):text.index("def verify_namespace")]
+        self.assertLess(prepare.index("write(STATE,"), prepare.index('command(["docker", "version"]'))
+        self.assertNotIn('docker("run"', prepare)
+        self.assertIn('if args.action in ("replay", "prepare"):', text)
+
+    def test_preparation_diagnostics_are_screened_public_candidates(self):
+        for name in ("setup/probes/parse-parent.log", "setup/probes/parse-parent.container.log",
+                     "setup/probes/parse-parent-state.json", "runtime/preparation.json"):
+            self.assertTrue(publication.safe_candidate(Path(name)))
+        self.assertFalse(publication.safe_candidate(Path("setup/generate.log")))
 
 
 class WorkflowTests(unittest.TestCase):

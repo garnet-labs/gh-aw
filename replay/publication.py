@@ -101,7 +101,11 @@ def safe_candidate(relative):
         return len(parts) == 2 and relative.suffix in (".conf", ".json")
     if parts[0] == "runtime":
         return str(relative) in ("runtime/manifest.json",
+                                  "runtime/preparation.json",
                                   "runtime/squid-version-packages.txt")
+    if parts[0] == "setup":
+        return (len(parts) == 3 and parts[1] == "probes"
+                and relative.suffix in (".log", ".json"))
     if parts[0] == "garnet":
         return str(relative) in ("garnet/capture-status.json", "garnet/unit-samples.jsonl")
     if parts[0] == "cases":
