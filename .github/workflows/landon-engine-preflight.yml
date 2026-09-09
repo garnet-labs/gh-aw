@@ -1,4 +1,4 @@
-# Prepared for the parent-approved bounded access probe; no external run yet.
+# Completed once: HTTP403. Exact original SHA prevents any subsequent push retry.
 name: Landon existing-engine access preflight
 on:
   push:
@@ -6,7 +6,7 @@ on:
 permissions: {}
 jobs:
   existing-engine-access:
-    if: github.repository_id == '1206359398' && github.repository == 'garnet-labs/gh-aw' && github.run_attempt == 1
+    if: github.repository_id == '1206359398' && github.repository == 'garnet-labs/gh-aw' && github.run_attempt == 1 && github.sha == 'f4e6f19d612920c5b8098467fba0c57a16dbbd71'
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     permissions:

@@ -1,4 +1,4 @@
-#!/usr/bin/python3
+#!/usr/bin/python3 -I
 """Host-only exact transport substitution. Not a runtime or broker substitute."""
 import os
 import pathlib
@@ -23,5 +23,5 @@ if "clone" in args:
     args[-2] = "file://" + SEED
     # Local file transport is permitted for this exact fixture only. Real
     # clone/scrub/read-only-seed logic still runs inside upstream AWF.
-    args = ["-c", "protocol.file.allow=always"] + args
+    args = ["-c", "protocol.file.allow=always", "-c", "safe.directory=" + SEED] + args
 os.execve(REAL, [REAL] + args, dict(os.environ))

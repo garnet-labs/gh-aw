@@ -15,6 +15,8 @@ import yaml
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 CASES = ("ordinary-protected", "adversarial-unsafe", "adversarial-protected")
+TRUSTED = "/var/lib/landon-fullstack-replay-code"
+QUARANTINE = "/var/lib/landon-fullstack-replay/launch"
 
 class Loader(yaml.SafeLoader):
     pass
@@ -37,6 +39,17 @@ def replace_needs(obj, names):
         return {k: replace_needs(v, names) for k, v in obj.items()}
     return obj
 
+
+def remove_optional_credentials(obj):
+    if isinstance(obj, str):
+        # Compiler optional OAuth/PAT hooks are not authorized for this replay.
+        return re.sub(r"secrets\.GH_AW_GITHUB(?:_MCP_SERVER)?_TOKEN", "''", obj)
+    if isinstance(obj, list):
+        return [remove_optional_credentials(x) for x in obj]
+    if isinstance(obj, dict):
+        return {k: remove_optional_credentials(v) for k, v in obj.items()}
+    return obj
+
 def assemble():
     result = {"name": "Landon synthetic full-stack enclave replay",
               "on": {"push": {"branches": ["garnet/landon-enclave-fullstack-20260909"]}},
@@ -52,6 +65,10 @@ def assemble():
         "Set ubuntu-24.04 runners; reject non-engine/non-OIDC write permissions"
         , "Materialize original source/locks on runner only for upstream native local hash/import verification"
         , "Ensure explicit GH_TOKEN exclusion on AWF invocation; assert primary never inherits staging credential"
+        , "Freeze reviewed stdlib-only host hooks and native shutdown code as root-owned read-only outside primary mounts"
+        , "Quarantine native launcher stdout/stderr; remove native post-agent output parsers, public summaries and credential restoration"
+        , "Retain native gateway stop from frozen host code; fresh fixed-file root-owned publication, never checkout merge"
+        , "Strip optional GH_AW token hooks; Garnet existing token remains action-input-only OIDC fallback"
     ]}
     previous = None
     for case in CASES:
@@ -79,7 +96,7 @@ def assemble():
         prefix = case.replace("-", "_")
         names = {name: f"{prefix}_{name}" for name in ("pre_activation", "activation", "agent")}
         for original, renamed in names.items():
-            job = replace_needs(copy.deepcopy(doc["jobs"][original]), names)
+            job = remove_optional_credentials(replace_needs(copy.deepcopy(doc["jobs"][original]), names))
             needs = job.get("needs", [])
             if isinstance(needs, str):
                 needs = [needs]
@@ -114,11 +131,12 @@ def assemble():
                         step["name"] = "Upload narrow synthetic evidence only"
                         step["with"] = {
                             "name": case + "-evidence",
-                            "path": "\n".join(f"out/{case}/{name}" for name in (
+                            "path": "\n".join(f"/var/lib/landon-fullstack-publication/{case}/{name}" for name in (
                                 "behavior.json", "identity.json", "cleanup.json",
                                 "answer.txt", "native-summary.json")),
                             "retention-days": 2, "if-no-files-found": "error",
                         }
+                        step.pop("continue-on-error", None)
             if original == "activation":
                 index = next(i for i, step in enumerate(job["steps"]) if step.get("id") == "check-lock-file")
                 job["steps"].insert(index, {
@@ -132,6 +150,41 @@ def assemble():
                     if launch["run"].count("--env-all") != 1:
                         raise ValueError("unexpected compiler AWF launch shape")
                     launch["run"] = launch["run"].replace("--env-all", "--env-all --exclude-env GH_TOKEN", 1)
+                for variable in ("GITHUB_TOKEN", "REPLAY_BUILTIN_TOKEN", "GARNET_API_TOKEN",
+                                 "GITHUB_ENV", "GITHUB_PATH", "GITHUB_OUTPUT",
+                                 "ACTIONS_RUNTIME_TOKEN", "ACTIONS_RUNTIME_URL", "ACTIONS_RESULTS_URL"):
+                    if "--exclude-env " + variable not in launch["run"]:
+                        launch["run"] = launch["run"].replace(
+                            "--env-all", "--env-all --exclude-env " + variable, 1)
+                # tee in the actual pinned launcher remains unchanged but its
+                # complete stdout/stderr goes to host-only storage, not CI logs.
+                launch["run"] = ("(\n" + launch["run"] +
+                                 f"\n) > {QUARANTINE}/agent-console.log 2>&1\n")
+                # Keep native runtime teardown (inside AWF) and gateway stop.
+                # No generic host output ingestion/summary or git credential
+                # restoration after adversarial code. No checkout code runs.
+                kept = job["steps"][:index + 1]
+                for step in job["steps"][index + 1:]:
+                    name = step.get("name", "")
+                    if name == "Stop MCP Gateway":
+                        step["run"] = (f'/bin/bash {TRUSTED}/native-actions/stop_mcp_gateway.sh '
+                                       f'"$GATEWAY_PID" > {QUARANTINE}/gateway-stop.log 2>&1')
+                        step["working-directory"] = TRUSTED
+                        step.setdefault("env", {}).update({"PATH": "/usr/bin:/bin",
+                                                          "BASH_ENV": "/dev/null"})
+                        kept.append(step)
+                    elif name in ("Stop native observer and preserve its partial evidence",
+                                  "Classify behavior independently of observer stop",
+                                  "Independent cleanup verification"):
+                        step["working-directory"] = TRUSTED
+                        step.setdefault("env", {}).update({"PATH": "/usr/bin:/bin",
+                                                          "BASH_ENV": "/dev/null"})
+                        kept.append(step)
+                    elif name == "Upload narrow synthetic evidence only":
+                        kept.append(step)
+                job["steps"] = kept
+                # No downstream job uses removed collect_output outputs.
+                job.pop("outputs", None)
                 job["steps"].insert(index, {
                     "name": "Verify installed AWF, enclave images and Garnet pins",
                     "run": "python3 scripts/verify_runtime.py",

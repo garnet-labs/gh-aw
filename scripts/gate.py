@@ -26,8 +26,9 @@ def runtime_errors(approval, env):
     sha = approval.get("reviewed_commit")
     if not isinstance(sha, str) or not re.fullmatch("[0-9a-f]{40}", sha):
         errors.append("reviewed commit missing")
-    # Reviewed source commit can be a parent; activating commit must carry a
-    # signed external preflight, verified by parent before publication.
+    # This SHA syntax check and env flag are NOT crypto/authentication. Parent's
+    # detached guard must bind the complete activation source/tree and delta,
+    # workflow, repo ID/ref/event and one-shot scope before any publication.
     if env.get("REPLAY_SIGNED_PREFLIGHT_VERIFIED") != "true":
         errors.append("parent signed-preflight verification not supplied")
     stack = json.loads((ROOT / "replay/stack.json").read_text())

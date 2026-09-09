@@ -59,7 +59,7 @@ def main():
         health(dest)
         # Monitor is root-owned and outside primary-agent mounts.
         with (HOST / "observer.log").open("ab") as log:
-            child = subprocess.Popen([sys.executable, str(pathlib.Path(__file__).resolve()), "watch", case],
+            child = subprocess.Popen([sys.executable, "-I", str(pathlib.Path(__file__).resolve()), "watch", case],
                 stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True,
                 env={"PATH": "/usr/bin:/bin"})
         (HOST / "observer.pid").write_text(str(child.pid))
@@ -88,16 +88,15 @@ def main():
             capture_output=True, text=True, timeout=10)
         (dest / "garnet-end-health.txt").write_text(status.stdout)
         health(dest)
-        # Preserve ownership even on failed stop, without opening private seed
-        # or capability paths. Only selected evidence is made runner-readable.
-        uid, gid = int(os.environ["SUDO_UID"]), int(os.environ["SUDO_GID"])
-        for p in [dest] + list(dest.rglob("*")):
-            if not p.is_symlink():
-                os.chown(p, uid, gid)
+        # Evidence remains root-owned; only screened fixed files are published.
         if not stopped:
             raise SystemExit("native observer did not stop cleanly; partial evidence retained")
     else:
         raise SystemExit("invalid observer command")
 
 if __name__ == "__main__":
+    if os.geteuid() != 0 or pathlib.Path(__file__).resolve().parent != pathlib.Path(
+            "/var/lib/landon-fullstack-replay-code/scripts"):
+        raise SystemExit("observer requires frozen root-owned code, never checkout")
+    os.umask(0o077)
     main()

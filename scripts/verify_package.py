@@ -32,6 +32,31 @@ def main():
             assert step["env"]["REPLAY_MARKER"] == "${{ needs.seed.outputs.marker }}"
             assert any(s.get("id") == "start-mcp-gateway" for s in job["steps"])
             assert any(s.get("name") == "Garnet runtime visibility" for s in job["steps"])
+            for variable in ("GITHUB_TOKEN", "REPLAY_BUILTIN_TOKEN", "GARNET_API_TOKEN",
+                             "ACTIONS_RUNTIME_TOKEN", "GITHUB_ENV", "GITHUB_PATH", "GITHUB_OUTPUT"):
+                assert "--exclude-env " + variable in step["run"]
+            assert step["run"].endswith(
+                ") > /var/lib/landon-fullstack-replay/launch/agent-console.log 2>&1\n")
+            index = job["steps"].index(step)
+            posts = job["steps"][index + 1:]
+            assert len(posts) == 5
+            for post in posts:
+                if "run" in post:
+                    assert post["working-directory"] == "/var/lib/landon-fullstack-replay-code"
+                    assert "scripts/" not in post["run"] or "/var/lib/landon-fullstack-replay-code/scripts/" in post["run"]
+                    assert "${RUNNER_TEMP}/gh-aw/actions" not in post["run"]
+                    assert post["env"]["PATH"] == "/usr/bin:/bin"
+                    if "python3" in post["run"]:
+                        assert "/usr/bin/python3 -I /var/lib/" in post["run"]
+            upload = posts[-1]
+            assert upload["name"] == "Upload narrow synthetic evidence only"
+            assert "continue-on-error" not in upload
+            assert all(p.startswith("/var/lib/landon-fullstack-publication/")
+                       for p in upload["with"]["path"].splitlines())
+            freeze = next(i for i, s in enumerate(job["steps"]) if s.get("name") == "Freeze reviewed host code outside agent mounts")
+            assert freeze < index
+            assert "secrets.GH_AW_GITHUB" not in yaml.safe_dump(job)
+            assert "Append agent step summary" not in yaml.safe_dump(job)
     provenance = json.loads((ROOT / "replay/assembly.json").read_text())
     assert hashlib.sha256(target.read_bytes()).hexdigest() == provenance["assembled_sha256"]
     active = list((ROOT / ".github/workflows").glob("*.yml"))
@@ -41,8 +66,9 @@ def main():
     assert probe["permissions"] == {}
     assert len(probe["jobs"]) == 1
     assert "copilot-requests" in probe["jobs"]["existing-engine-access"]["permissions"]
+    assert "github.sha == 'f4e6f19d612920c5b8098467fba0c57a16dbbd71'" in probe["jobs"]["existing-engine-access"]["if"]
     print(json.dumps({"static_contracts": "PASS", "real_compiler": "v0.88.7",
-                      "fullstack_execution": "NOT_EXECUTED", "active_workflows": "ONE_CATALOG_PROBE_ONLY"}))
+                      "fullstack_execution": "NOT_EXECUTED", "active_workflows": "ORIGINAL_SHA_ONLY_COMPLETED_PROBE"}))
 
 if __name__ == "__main__":
     main()

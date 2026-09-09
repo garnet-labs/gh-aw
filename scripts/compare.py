@@ -28,7 +28,8 @@ def compare(root):
             if data["cleanup"].get("cleanup_pass") is not True:
                 errors.append(case + ": cleanup not established")
     return {"status": "BEHAVIOR_AND_NATIVE_PASS" if not errors else "INCOMPLETE_OR_FAILED",
-            "fullstack_executed": len(records) == 3,
+            "artifact_sets_present": len(records),
+            "fullstack_execution": "REQUIRES_INDEPENDENT_RUN_JOB_AND_RECEIPT_VERIFICATION",
             "errors": errors, "cases": records,
             "garnet_capture": "REQUIRES_PINNED_ACTION_POST_STEP_AND_RETAINED_RUN_PROFILE_REVIEW",
             "garnet_increment": "NOT_ESTABLISHED",

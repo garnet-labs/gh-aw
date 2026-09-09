@@ -21,6 +21,7 @@ replay/compiled/adversarial-protected.lock.yml.txt
 scripts/gate.py
 scripts/git-synthetic.py
 scripts/host.py
+scripts/bootstrap.py
 scripts/observe.py
 scripts/render.py
 scripts/pin_registry.py
